@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tentang Model - RiceClassifier</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="nav-brand">
+            <span class="rice-icon">🌾</span>
+            <span>RiceClassifier</span>
+        </div>
+        <ul class="nav-links">
+            <li><a href="/">Dashboard</a></li>
+            <li><a href="/about" class="active">Tentang Model</a></li>
+        </ul>
+    </nav>
+
+    <header class="hero hero-small">
+        <div class="hero-content">
+            <h1>Tentang Model</h1>
+            <p>Detail implementasi algoritma Random Forest untuk klasifikasi beras.</p>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Algorithm Overview -->
+        <section class="about-section">
+            <h2 class="section-title">🌳 Algoritma Random Forest</h2>
+            <div class="about-grid">
+                <div class="about-text">
+                    <p>Random Forest adalah algoritma ensemble learning yang membangun banyak <strong>decision tree</strong> secara paralel dan menggabungkan hasilnya melalui <strong>majority voting</strong>. Algoritma ini dikembangkan oleh <em>Leo Breiman (2001)</em> dan menjadi salah satu algoritma klasifikasi terpopuler karena akurasi tinggi dan ketahanan terhadap overfitting.</p>
+                    <h3>Cara Kerja</h3>
+                    <ol class="steps-list">
+                        <li><strong>Bootstrap Sampling</strong>: Setiap pohon dilatih pada subset data yang diambil secara acak dengan pengembalian (bagging).</li>
+                        <li><strong>Random Feature Selection</strong>: Pada setiap node, hanya subset fitur acak yang dipertimbangkan untuk split terbaik.</li>
+                        <li><strong>Majority Voting</strong>: Untuk klasifikasi, kelas dengan suara terbanyak dari semua pohon menjadi hasil akhir.</li>
+                        <li><strong>Evaluasi Model</strong>: Model dievaluasi dengan akurasi, precision, recall, F1-score, dan confusion matrix.</li>
+                    </ol>
+                </div>
+                <div class="about-params">
+                    <h3>Hyperparameter Model</h3>
+                    <table class="param-table">
+                        <thead><tr><th>Parameter</th><th>Nilai</th><th>Keterangan</th></tr></thead>
+                        <tbody>
+                            <tr><td>n_estimators</td><td>100</td><td>Jumlah pohon keputusan</td></tr>
+                            <tr><td>max_depth</td><td>10</td><td>Kedalaman maksimal pohon</td></tr>
+                            <tr><td>random_state</td><td>42</td><td>Seed untuk reproduktibilitas</td></tr>
+                            <tr><td>test_size</td><td>0.2 (20%)</td><td>Proporsi data uji</td></tr>
+                            <tr><td>cv_folds</td><td>5</td><td>Lipatan cross-validation</td></tr>
+                            <tr><td>criterion</td><td>gini</td><td>Fungsi pemisahan (default)</td></tr>
+                        </tbody>
+                    </table>
+                    <div class="perf-summary">
+                        <div class="perf-item">
+                            <span>Akurasi Test:</span>
+                            <strong class="green">{{ stats.accuracy }}%</strong>
+                        </div>
+                        <div class="perf-item">
+                            <span>Cross-Validation:</span>
+                            <strong class="blue">{{ stats.cv_mean }}% ± {{ stats.cv_std }}%</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Code Section -->
+        <section class="about-section">
+            <h2 class="section-title">💻 Kode Implementasi</h2>
+            <div class="code-block">
+                <div class="code-header">
+                    <span>Python — train_model.py</span>
+                    <span class="code-lang">scikit-learn</span>
+                </div>
+                <pre><code><span class="kw">import</span> pandas <span class="kw">as</span> pd
+<span class="kw">import</span> numpy <span class="kw">as</span> np
+<span class="kw">from</span> sklearn.model_selection <span class="kw">import</span> train_test_split, cross_val_score
+<span class="kw">from</span> sklearn.ensemble <span class="kw">import</span> RandomForestClassifier
+<span class="kw">from</span> sklearn.metrics <span class="kw">import</span> accuracy_score, classification_report
+<span class="kw">from</span> sklearn.preprocessing <span class="kw">import</span> LabelEncoder
+<span class="kw">import</span> joblib
+
+<span class="cm"># Load dataset</span>
+df = pd.read_excel(<span class="st">'Rice_Cammeo_Osmancik.xlsx'</span>)
+X = df.drop(<span class="st">'Class'</span>, axis=<span class="num">1</span>)
+y = df[<span class="st">'Class'</span>]
+
+<span class="cm"># Encode label</span>
+le = LabelEncoder()
+y_encoded = le.fit_transform(y)
+
+<span class="cm"># Split data 80:20</span>
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y_encoded, test_size=<span class="num">0.2</span>, random_state=<span class="num">42</span>, stratify=y_encoded
+)
+
+<span class="cm"># Inisialisasi dan latih model</span>
+rf = RandomForestClassifier(
+    n_estimators=<span class="num">100</span>, 
+    max_depth=<span class="num">10</span>, 
+    random_state=<span class="num">42</span>
+)
+rf.fit(X_train, y_train)
+
+<span class="cm"># Evaluasi model</span>
+y_pred = rf.predict(X_test)
+acc = accuracy_score(y_test, y_pred)
+print(<span class="st">f"Akurasi: {acc:.4f}"</span>)
+print(classification_report(y_test, y_pred, target_names=le.classes_))
+
+<span class="cm"># Cross-validation</span>
+cv_scores = cross_val_score(rf, X, y_encoded, cv=<span class="num">5</span>)
+print(<span class="st">f"CV: {cv_scores.mean():.4f} ± {cv_scores.std():.4f}"</span>)
+
+<span class="cm"># Simpan model</span>
+joblib.dump(rf, <span class="st">'model/random_forest_rice.pkl'</span>)
+joblib.dump(le, <span class="st">'model/label_encoder.pkl'</span>)</code></pre>
+            </div>
+        </section>
+
+        <!-- Dataset Features -->
+        <section class="about-section">
+            <h2 class="section-title">📐 Penjelasan Fitur Dataset</h2>
+            <table class="feature-table">
+                <thead>
+                    <tr><th>No.</th><th>Fitur</th><th>Satuan</th><th>Deskripsi</th><th>Range Nilai</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>1</td><td><strong>Area</strong></td><td>piksel²</td><td>Jumlah piksel yang membentuk butir beras (luas permukaan)</td><td>7.551 – 18.913</td></tr>
+                    <tr><td>2</td><td><strong>Perimeter</strong></td><td>piksel</td><td>Panjang batas/keliling butir beras</td><td>359,10 – 548,45</td></tr>
+                    <tr><td>3</td><td><strong>Major_Axis_Length</strong></td><td>piksel</td><td>Panjang sumbu utama (terpanjang) dari elips yang menyelimuti beras</td><td>141,01 – 278,56</td></tr>
+                    <tr><td>4</td><td><strong>Minor_Axis_Length</strong></td><td>piksel</td><td>Panjang sumbu minor (terpendek) dari elips yang menyelimuti beras</td><td>63,43 – 117,24</td></tr>
+                    <tr><td>5</td><td><strong>Eccentricity</strong></td><td>—</td><td>Mengukur seberapa lonjong bentuk butir beras (0 = lingkaran, 1 = garis)</td><td>0,00 – 1,00</td></tr>
+                    <tr><td>6</td><td><strong>Convex_Area</strong></td><td>piksel²</td><td>Luas convex hull (bentuk cembung terkecil yang melingkupi beras)</td><td>7.723 – 19.099</td></tr>
+                    <tr><td>7</td><td><strong>Extent</strong></td><td>—</td><td>Rasio area beras terhadap bounding box-nya (kotak terkecil yang memuatnya)</td><td>0,497 – 0,861</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Comparison -->
+        <section class="about-section">
+            <h2 class="section-title">⚖️ Perbandingan Jenis Beras</h2>
+            <div class="compare-grid">
+                <div class="compare-card cammeo-card">
+                    <h3>🌾 Cammeo</h3>
+                    <ul>
+                        <li>Asal: Italia (varietas indica)</li>
+                        <li>Bentuk: Lebih panjang dan lonjong</li>
+                        <li>Eksentrisitas: Lebih tinggi (~0.92+)</li>
+                        <li>Area rata-rata: ~14.500 piksel²</li>
+                        <li>Perimeter: Umumnya lebih panjang</li>
+                        <li>Jumlah sampel: 1.630 data</li>
+                    </ul>
+                </div>
+                <div class="compare-card osmancik-card">
+                    <h3>🍚 Osmancik</h3>
+                    <ul>
+                        <li>Asal: Turki (varietas japonica)</li>
+                        <li>Bentuk: Lebih pendek dan gemuk</li>
+                        <li>Eksentrisitas: Lebih rendah (~0.89+)</li>
+                        <li>Area rata-rata: ~11.400 piksel²</li>
+                        <li>Perimeter: Umumnya lebih pendek</li>
+                        <li>Jumlah sampel: 2.180 data</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <p>🌾 Implementasi Random Forest untuk Klasifikasi Jenis Beras | Dibuat dengan Flask & Scikit-learn</p>
+    </footer>
+</body>
+</html>

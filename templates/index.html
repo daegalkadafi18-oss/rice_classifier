@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Klasifikasi Beras - Random Forest</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar">
+        <div class="nav-brand">
+            <span class="rice-icon">🌾</span>
+            <span>RiceClassifier</span>
+        </div>
+        <ul class="nav-links">
+            <li><a href="/" class="active">Dashboard</a></li>
+            <li><a href="/about">Tentang Model</a></li>
+        </ul>
+    </nav>
+
+    <!-- Hero -->
+    <header class="hero">
+        <div class="hero-content">
+            <h1>Klasifikasi Jenis Beras</h1>
+            <p>Menggunakan Algoritma <strong>Random Forest</strong> untuk membedakan beras <em>Cammeo</em> dan <em>Osmancik</em> berdasarkan fitur morfologi butir beras.</p>
+        </div>
+        <div class="hero-bg"></div>
+    </header>
+
+    <main class="container">
+        <!-- Stats Cards -->
+        <section class="stats-section">
+            <h2 class="section-title">📊 Performa Model</h2>
+            <div class="stats-grid">
+                <div class="stat-card accent-green">
+                    <div class="stat-icon">🎯</div>
+                    <div class="stat-value">{{ stats.accuracy }}%</div>
+                    <div class="stat-label">Akurasi Test</div>
+                </div>
+                <div class="stat-card accent-blue">
+                    <div class="stat-icon">🔄</div>
+                    <div class="stat-value">{{ stats.cv_mean }}%</div>
+                    <div class="stat-label">Cross-Val (5-fold)</div>
+                </div>
+                <div class="stat-card accent-purple">
+                    <div class="stat-icon">🌳</div>
+                    <div class="stat-value">{{ stats.n_estimators }}</div>
+                    <div class="stat-label">Decision Trees</div>
+                </div>
+                <div class="stat-card accent-orange">
+                    <div class="stat-icon">📦</div>
+                    <div class="stat-value">{{ stats.total_data }}</div>
+                    <div class="stat-label">Total Data</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Prediction Form -->
+        <section class="predict-section">
+            <h2 class="section-title">🔍 Prediksi Jenis Beras</h2>
+            <div class="predict-wrapper">
+                <div class="form-card">
+                    <h3>Masukkan Fitur Beras</h3>
+                    <p class="form-subtitle">Isi nilai fitur morfologi butir beras untuk mendapatkan prediksi.</p>
+                    <form id="predictForm">
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label for="area">Area <span class="unit">(piksel²)</span></label>
+                                <input type="number" id="area" name="area" placeholder="Contoh: 12667" step="1" required>
+                                <small>Luas permukaan butir beras (7551 - 18913)</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="perimeter">Perimeter <span class="unit">(piksel)</span></label>
+                                <input type="number" id="perimeter" name="perimeter" placeholder="Contoh: 454.24" step="0.01" required>
+                                <small>Keliling butir beras (359.10 - 548.45)</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="major_axis">Major Axis Length <span class="unit">(piksel)</span></label>
+                                <input type="number" id="major_axis" name="major_axis" placeholder="Contoh: 204.83" step="0.01" required>
+                                <small>Panjang sumbu utama (141.01 - 278.56)</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="minor_axis">Minor Axis Length <span class="unit">(piksel)</span></label>
+                                <input type="number" id="minor_axis" name="minor_axis" placeholder="Contoh: 80.72" step="0.01" required>
+                                <small>Panjang sumbu minor (63.43 - 117.24)</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="eccentricity">Eccentricity</label>
+                                <input type="number" id="eccentricity" name="eccentricity" placeholder="Contoh: 0.921" step="0.0001" min="0" max="1" required>
+                                <small>Eksentrisitas elips (0 - 1)</small>
+                            </div>
+                            <div class="form-group">
+                                <label for="convex_area">Convex Area <span class="unit">(piksel²)</span></label>
+                                <input type="number" id="convex_area" name="convex_area" placeholder="Contoh: 12952" step="1" required>
+                                <small>Luas convex hull (7723 - 19099)</small>
+                            </div>
+                            <div class="form-group full-width">
+                                <label for="extent">Extent</label>
+                                <input type="number" id="extent" name="extent" placeholder="Contoh: 0.662" step="0.0001" min="0" max="1" required>
+                                <small>Rasio area terhadap bounding box (0.497 - 0.861)</small>
+                            </div>
+                        </div>
+                        <div class="form-actions">
+                            <button type="button" id="fillSample" class="btn-secondary">📋 Isi Contoh Data</button>
+                            <button type="submit" class="btn-primary">🔍 Prediksi Sekarang</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Result Panel -->
+                <div class="result-card" id="resultCard" style="display:none;">
+                    <div class="result-header">
+                        <h3>Hasil Prediksi</h3>
+                    </div>
+                    <div class="result-body">
+                        <div class="rice-result" id="riceResult">
+                            <div class="rice-icon-big" id="riceIconBig">🌾</div>
+                            <div class="rice-class" id="riceClass">-</div>
+                            <div class="rice-confidence" id="riceConfidence">-</div>
+                        </div>
+                        <div class="prob-bars">
+                            <h4>Probabilitas per Kelas</h4>
+                            <div class="prob-item">
+                                <span class="prob-label">Cammeo</span>
+                                <div class="prob-bar-wrap">
+                                    <div class="prob-bar cammeo-bar" id="cammeoProbBar"></div>
+                                </div>
+                                <span class="prob-pct" id="cammeoProbPct">-</span>
+                            </div>
+                            <div class="prob-item">
+                                <span class="prob-label">Osmancik</span>
+                                <div class="prob-bar-wrap">
+                                    <div class="prob-bar osmancik-bar" id="osmancikProbBar"></div>
+                                </div>
+                                <span class="prob-pct" id="osmancikProbPct">-</span>
+                            </div>
+                        </div>
+                        <div class="rice-info" id="riceInfo"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Classification Report -->
+        <section class="report-section">
+            <h2 class="section-title">📋 Laporan Klasifikasi</h2>
+            <div class="report-grid">
+                <div class="report-card">
+                    <h3>Evaluasi per Kelas</h3>
+                    <table class="report-table">
+                        <thead>
+                            <tr>
+                                <th>Kelas</th>
+                                <th>Precision</th>
+                                <th>Recall</th>
+                                <th>F1-Score</th>
+                                <th>Support</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><span class="badge badge-cammeo">Cammeo</span></td>
+                                <td>{{ stats.classification_report.Cammeo.precision }}%</td>
+                                <td>{{ stats.classification_report.Cammeo.recall }}%</td>
+                                <td>{{ stats.classification_report.Cammeo.f1 }}%</td>
+                                <td>{{ stats.classification_report.Cammeo.support }}</td>
+                            </tr>
+                            <tr>
+                                <td><span class="badge badge-osmancik">Osmancik</span></td>
+                                <td>{{ stats.classification_report.Osmancik.precision }}%</td>
+                                <td>{{ stats.classification_report.Osmancik.recall }}%</td>
+                                <td>{{ stats.classification_report.Osmancik.f1 }}%</td>
+                                <td>{{ stats.classification_report.Osmancik.support }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="report-card">
+                    <h3>Confusion Matrix</h3>
+                    <div class="cm-wrapper">
+                        <div class="cm-grid">
+                            <div class="cm-label-row">
+                                <div></div>
+                                <div class="cm-col-label">Pred: Cammeo</div>
+                                <div class="cm-col-label">Pred: Osmancik</div>
+                            </div>
+                            <div class="cm-data-row">
+                                <div class="cm-row-label">Actual: Cammeo</div>
+                                <div class="cm-cell tp">{{ stats.confusion_matrix[0][0] }}</div>
+                                <div class="cm-cell fp">{{ stats.confusion_matrix[0][1] }}</div>
+                            </div>
+                            <div class="cm-data-row">
+                                <div class="cm-row-label">Actual: Osmancik</div>
+                                <div class="cm-cell fn">{{ stats.confusion_matrix[1][0] }}</div>
+                                <div class="cm-cell tn">{{ stats.confusion_matrix[1][1] }}</div>
+                            </div>
+                        </div>
+                        <div class="cm-legend">
+                            <span class="leg-item"><span class="leg-color tp-color"></span> True Positive / True Negative</span>
+                            <span class="leg-item"><span class="leg-color fp-color"></span> False Positive / Negative</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="report-card">
+                    <h3>Feature Importance</h3>
+                    <div class="fi-list">
+                        {% set fi = stats.feature_importance %}
+                        {% set items = [
+                            ('Perimeter', fi.Perimeter),
+                            ('Major_Axis_Length', fi.Major_Axis_Length),
+                            ('Area', fi.Area),
+                            ('Convex_Area', fi.Convex_Area),
+                            ('Eccentricity', fi.Eccentricity),
+                            ('Minor_Axis_Length', fi.Minor_Axis_Length),
+                            ('Extent', fi.Extent)
+                        ] %}
+                        {% for name, val in items %}
+                        <div class="fi-item">
+                            <span class="fi-name">{{ name }}</span>
+                            <div class="fi-bar-wrap">
+                                <div class="fi-bar" style="width: {{ (val * 100)|round(1) }}%"></div>
+                            </div>
+                            <span class="fi-pct">{{ (val * 100)|round(1) }}%</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Dataset Info -->
+        <section class="dataset-section">
+            <h2 class="section-title">📂 Informasi Dataset</h2>
+            <div class="dataset-grid">
+                <div class="ds-card">
+                    <div class="ds-icon">🌾</div>
+                    <div class="ds-title">Cammeo</div>
+                    <div class="ds-count">1.630 sampel</div>
+                    <p>Beras jenis Cammeo dengan butir lebih lonjong dan eksentrisitas tinggi. Berasal dari Italia, dikenal dengan tekstur halus.</p>
+                </div>
+                <div class="ds-card">
+                    <div class="ds-icon">🍚</div>
+                    <div class="ds-title">Osmancik</div>
+                    <div class="ds-count">2.180 sampel</div>
+                    <p>Beras jenis Osmancik yang lebih umum di Turki. Memiliki area lebih besar dan perimeter lebih panjang.</p>
+                </div>
+                <div class="ds-card">
+                    <div class="ds-icon">📐</div>
+                    <div class="ds-title">7 Fitur Morfologi</div>
+                    <div class="ds-count">Area, Perimeter, dll.</div>
+                    <p>Dataset mencakup 7 fitur kuantitatif hasil pengolahan citra digital butir beras menggunakan analisis morfologi.</p>
+                </div>
+                <div class="ds-card">
+                    <div class="ds-icon">⚙️</div>
+                    <div class="ds-title">Pembagian Data</div>
+                    <div class="ds-count">80% / 20%</div>
+                    <p>Data dibagi 80% untuk pelatihan ({{ stats.train_size }} sampel) dan 20% untuk pengujian ({{ stats.test_size }} sampel).</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <p>🌾 Implementasi Random Forest untuk Klasifikasi Jenis Beras | Dibuat dengan Flask & Scikit-learn</p>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
